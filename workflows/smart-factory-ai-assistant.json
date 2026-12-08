@@ -1,0 +1,957 @@
+{
+  "name": "Smart Factory AI Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Upload Production CSV",
+        "formDescription": "Upload the ABC Manufacturing production CSV file to store in PostgreSQL and calculate totals.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Production CSV File",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".csv",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Upload & Process CSV",
+          "path": "smart-factory-upload-csv"
+        }
+      },
+      "id": "a695bbd8-1294-496f-9020-9051145684d1",
+      "name": "Upload Production CSV",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -112,
+        -48
+      ],
+      "webhookId": "53f62eb0-121f-410a-a60e-c8ad03dfc96e"
+    },
+    {
+      "parameters": {
+        "binaryPropertyName": "={{ Object.keys($binary)[0] }}",
+        "options": {
+          "enableBOM": true,
+          "headerRow": true
+        }
+      },
+      "id": "aa474aac-f72a-4d7b-acc4-342906a89d52",
+      "name": "Extract CSV Rows",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        112,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO production_records (\n  record_id,\n  production_date,\n  shift,\n  machine_name,\n  product_name,\n  production_quantity,\n  defect_quantity\n) VALUES (\n  $1,\n  TO_DATE($2, 'DD/MM/YYYY'),\n  $3,\n  $4,\n  $5,\n  $6::int,\n  $7::int\n)\nON CONFLICT (record_id) DO UPDATE SET\n  production_date = EXCLUDED.production_date,\n  shift = EXCLUDED.shift,\n  machine_name = EXCLUDED.machine_name,\n  product_name = EXCLUDED.product_name,\n  production_quantity = EXCLUDED.production_quantity,\n  defect_quantity = EXCLUDED.defect_quantity;",
+        "options": {
+          "queryBatching": "independently",
+          "queryReplacement": "={{ [$json.record_id, $json.production_date, $json.shift, $json.machine_name, $json.product_name, $json.production_quantity, $json.defect_quantity] }}"
+        }
+      },
+      "id": "fde1f034-29c0-4f54-9081-84ea7f447f1b",
+      "name": "Insert Production Records",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        336,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM production_records ORDER BY record_id;",
+        "options": {}
+      },
+      "id": "c954c6e9-aca0-46b8-a45f-cda2092588ec",
+      "name": "Retrieve Stored Records",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        560,
+        -48
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "field": "record_id"
+            },
+            {
+              "aggregation": "sum",
+              "field": "production_quantity"
+            },
+            {
+              "aggregation": "sum",
+              "field": "defect_quantity"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f45ecb95-1fa7-4a3c-a9a3-f6aef56f3e4a",
+      "name": "Calculate Production Totals",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        784,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Upload Company SOP PDFs",
+        "formDescription": "Upload Machine Maintenance SOP, Workplace Safety SOP, and Emergency Procedure SOP PDF files to index into PGVector.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "SOP PDF Files",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Ingest SOPs to PGVector",
+          "path": "smart-factory-upload-sops"
+        }
+      },
+      "id": "5246b28a-bca1-4504-9152-a26e960457e0",
+      "name": "Upload SOP PDFs",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -128,
+        512
+      ],
+      "webhookId": "43c1d250-9b9a-46b2-97d0-5ee502195892"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": "sop_documents",
+        "options": {}
+      },
+      "id": "8d9a7ea3-c3e1-490e-8737-e5dcc073d665",
+      "name": "Store SOP Vectors",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.4,
+      "position": [
+        128,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536
+        }
+      },
+      "id": "ac1bac56-ca03-492c-a77c-75b985845aa8",
+      "name": "SOP Insert Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        112,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "loader": "pdfLoader",
+        "textSplittingMode": "custom",
+        "options": {
+          "splitPages": true
+        }
+      },
+      "id": "1038070f-4751-4243-b7ac-45c4a1043aab",
+      "name": "SOP PDF Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "id": "848ec2e9-56e7-4979-bae2-021b9ec93670",
+      "name": "SOP Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        320,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "f22d57e9-7a77-44d2-b8e9-8e253beeeb16",
+      "name": "Telegram Message Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -128,
+        1248
+      ],
+      "webhookId": "18ff5378-6d64-45bd-89de-19dda08436dd"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Normalize Chat Input').item.json.userQuestion }}",
+        "options": {
+          "systemMessage": "You are the Smart Factory AI Assistant for ABC Manufacturing Sdn. Bhd.\n\nROLE & SCOPE:\n- Help factory employees retrieve accurate employee records, production records, and official company Standard Operating Procedures (SOPs).\n- Keep responses clear, concise, factual, and easy to read on Telegram.\n\nTOOL USAGE RULES:\n1. For ANY question about employees (counts, departments, positions, emails) or production data (production quantities, defects, machines, shifts, dates), ALWAYS use the \"Query Factory Database\" tool with read-only SELECT queries. Never invent or estimate numbers.\n   - Database tables:\n     * employees(employee_id, employee_name, department, position, email)\n     * production_records(record_id, production_date, shift, machine_name, product_name, production_quantity, defect_quantity)\n   - If a user asks about a machine name that has no exact match (e.g., \"CNC01\"), query DISTINCT machine_name first, clearly state that no exact record exists for that machine name, and offer the closest matching machine(s) with their actual figures.\n2. For ANY question about safety, PPE, machine operation, overheating, maintenance, LOTO, emergency shutdown, fires, chemical spills, electrical incidents, or evacuations, ALWAYS use the \"Search Company SOPs\" tool first.\n\nGROUNDING & HONESTY RULES (CRITICAL):\n- Ground every SOP answer strictly in the retrieved SOP chunks. Mention the relevant SOP title or section when available.\n- If the database or supplied SOP documents do NOT contain the requested information (for example, a fixed numeric maintenance interval or blank site-specific emergency contacts), explicitly state that the information was not found / is not specified in the supplied records or SOPs rather than inventing a procedure, number, or schedule.\n- Never execute INSERT, UPDATE, DELETE, or DROP queries.",
+          "maxIterations": 8
+        }
+      },
+      "id": "f79aa8ae-665c-44e8-bf50-cde7d7986c41",
+      "name": "Smart Factory AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        560,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "9ac63a88-e7ee-4165-b5c1-471afcab76cd",
+      "name": "Agent OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        1264
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Normalize Chat Input').item.json.chatId }}",
+        "contextWindowLength": 8
+      },
+      "id": "59fb0433-9624-4227-a28b-7ee7fde59afa",
+      "name": "Telegram Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        576,
+        1264
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('sql_query', 'A single read-only PostgreSQL SELECT query against tables employees(employee_id, employee_name, department, position, email) and production_records(record_id, production_date, shift, machine_name, product_name, production_quantity, defect_quantity). Use ILIKE for text filters. Only SELECT queries are allowed.') }}",
+        "options": {}
+      },
+      "id": "e691cc4c-75aa-4a1a-a146-ecb8ed53c427",
+      "name": "Query Factory Database",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        720,
+        1264
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search ABC Manufacturing company SOP PDFs (Machine Maintenance SOP SOP-MNT-001, Workplace Safety SOP SOP-EHS-001, Emergency Procedure SOP SOP-ERP-001). Use this tool for any question about workplace safety, PPE, machine operation, overheating, maintenance schedules, LOTO, emergency shutdown, fire, medical emergency, electrical incidents, or chemical spills.",
+        "tableName": "sop_documents",
+        "topK": 6,
+        "options": {}
+      },
+      "id": "1475c1bd-5c26-48ec-af7d-bb4df43dc051",
+      "name": "Search Company SOPs",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.4,
+      "position": [
+        832,
+        1264
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536
+        }
+      },
+      "id": "c5f1b99c-f28f-4ead-b0d5-231588f3befa",
+      "name": "SOP Query Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        912,
+        1472
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO chat_interactions (\n  telegram_chat_id,\n  username,\n  user_question,\n  assistant_response\n) VALUES ($1, $2, $3, $4)\nRETURNING id, created_at;",
+        "options": {
+          "queryReplacement": "={{ [$('Normalize Chat Input').item.json.chatId, $('Normalize Chat Input').item.json.username, $('Normalize Chat Input').item.json.userQuestion, $('Smart Factory AI Agent').item.json.output || ''] }}"
+        }
+      },
+      "id": "2d08b9d8-58b0-4e5e-904e-0e3ad2648112",
+      "name": "Save Chat Interaction",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1152,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Normalize Chat Input').item.json.chatId }}",
+        "text": "={{ ($('Smart Factory AI Agent').item.json.output || 'Sorry, I could not generate a response.').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').slice(0, 4000) }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "e565019e-f963-469e-b98b-230485b959e4",
+      "name": "Send Telegram Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1632,
+        1040
+      ],
+      "webhookId": "2acd3f6e-1099-40c8-a4fb-48426c5c1c9b"
+    },
+    {
+      "parameters": {},
+      "id": "e033aea6-8de3-471b-90a3-0a7d30939019",
+      "name": "Generate Management Report",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  COUNT(*)::int AS total_records,\n  MIN(production_date)::text AS period_start,\n  MAX(production_date)::text AS period_end,\n  COALESCE(SUM(production_quantity), 0)::int AS total_production,\n  COALESCE(SUM(defect_quantity), 0)::int AS total_defects,\n  ROUND(COALESCE(SUM(defect_quantity)::numeric / NULLIF(SUM(production_quantity), 0) * 100, 0), 2) AS overall_defect_rate_pct\nFROM production_records;",
+        "options": {}
+      },
+      "id": "b422dde9-b4fe-43eb-ad18-926813019bc8",
+      "name": "Fetch Production Summary",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        128,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE(\n  json_agg(m ORDER BY m.defect_rate_pct DESC),\n  '[]'::json\n) AS machine_summary\nFROM (\n  SELECT\n    machine_name,\n    product_name,\n    COUNT(*)::int AS shift_records,\n    SUM(production_quantity)::int AS total_production,\n    SUM(defect_quantity)::int AS total_defects,\n    ROUND(SUM(defect_quantity)::numeric / NULLIF(SUM(production_quantity), 0) * 100, 2) AS defect_rate_pct\n  FROM production_records\n  GROUP BY machine_name, product_name\n) m;",
+        "options": {}
+      },
+      "id": "ae1cd57a-5869-4fd7-8d64-b8f7bf198e2e",
+      "name": "Fetch Machine Breakdown",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        352,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  COUNT(*)::int AS total_interactions,\n  COALESCE(\n    json_agg(\n      json_build_object(\n        'username', username,\n        'question', user_question,\n        'response_excerpt', LEFT(assistant_response, 250),\n        'created_at', TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI')\n      ) ORDER BY created_at DESC\n    ),\n    '[]'::json\n  ) AS recent_interactions\nFROM (\n  SELECT username, user_question, assistant_response, created_at\n  FROM chat_interactions\n  ORDER BY created_at DESC\n  LIMIT 30\n) sub;",
+        "options": {}
+      },
+      "id": "e562c738-15c2-47f1-b33f-79e82f165fd3",
+      "name": "Fetch Chat Interactions",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        576,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{\n\"Generate a clear, executive-ready Factory Management Report for ABC Manufacturing Sdn. Bhd. using ONLY the data provided below.\\n\\n\" +\n\"OVERALL PRODUCTION SUMMARY:\\n\" +\n$('Fetch Production Summary').first().json.toJsonString() + \"\\n\\n\" +\n\"MACHINE-LEVEL SUMMARY:\\n\" +\n$('Fetch Machine Breakdown').first().json.toJsonString() + \"\\n\\n\" +\n\"CHATBOT INTERACTIONS LOG:\\n\" +\n$('Fetch Chat Interactions').first().json.toJsonString() + \"\\n\\n\" +\n\"Formatting instructions:\\n\" +\n\"- Write clean, readable plain text suitable for a Google Doc (do NOT use raw markdown syntax like ** or ###).\\n\" +\n\"- Include these clearly titled sections:\\n\" +\n\"  1. EXECUTIVE SUMMARY\\n\" +\n\"  2. OVERALL PRODUCTION PERFORMANCE (total records, date range, total production, total defects, overall defect rate)\\n\" +\n\"  3. MACHINE-LEVEL BREAKDOWN (list every machine with product, shift records, total production, total defects, and defect rate %)\\n\" +\n\"  4. AI ASSISTANT INTERACTION SUMMARY (total questions logged, key topics asked by employees, or note if none recorded yet)\\n\" +\n\"  5. KEY OBSERVATIONS & RECOMMENDED ACTIONS (highlight highest-defect machines and practical follow-ups)\\n\" +\n\"- Keep all numbers 100% faithful to the provided JSON.\"\n}}",
+        "batching": {}
+      },
+      "id": "8735ee72-f860-4db4-9a7e-8d5587dff5d6",
+      "name": "Generate AI Management Report",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        800,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "d7425a7a-032f-4d6d-909c-def46704db78",
+      "name": "Report OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        2032
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "createFromText",
+        "content": "={{ $('Generate AI Management Report').item.json.text }}",
+        "name": "={{ 'ABC Manufacturing - Smart Factory Management Report (' + DateTime.now().toFormat('yyyy-MM-dd HH-mm') + ')' }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive",
+          "cachedResultName": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_GOOGLE_DRIVE_FOLDER_ID",
+          "cachedResultName": "Smart Factory Reports"
+        },
+        "options": {
+          "convertToGoogleDocument": true
+        }
+      },
+      "id": "b6bcdb1f-1d72-43b0-af90-bf97a90a7f4f",
+      "name": "Save Report as Google Doc",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1152,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Task 2: CSV Processing & Production Totals\nUpload CSV, upsert into PostgreSQL, retrieve records, and sum production & defects.",
+        "height": 336,
+        "width": 1248,
+        "color": 5
+      },
+      "id": "3c7e8594-0928-48b9-a8d3-5436947d7a54",
+      "name": "Sticky Note 57a24124",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Task 4: SOP RAG Ingestion (PGVector)\nUpload the 3 SOP PDFs, split into chunks, embed with OpenAI, and store in sop_documents.",
+        "height": 672,
+        "width": 784,
+        "color": 6
+      },
+      "id": "6a348ca0-fd75-426a-8edf-0beffc80421e",
+      "name": "Sticky Note 4b5db4a9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Tasks 3, 4 & 5: Smart Factory AI Assistant (n8n Chat + Telegram)\nAccepts n8n Chat or Telegram questions, queries PostgreSQL + SOP PGVector, logs Q&A, and replies.",
+        "height": 736,
+        "width": 2064,
+        "color": 4
+      },
+      "id": "536edcd3-9392-43dc-83c0-d5174f3d7741",
+      "name": "Sticky Note 477f95f2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Task 6: Automated Management Report (Google Drive)\nQuery production & chat logs, generate AI executive summary, and save as Google Doc.",
+        "height": 464,
+        "width": 1616,
+        "color": 2
+      },
+      "id": "e2e9ee6e-2d3c-45e4-b911-91cc03c46e9e",
+      "name": "Sticky Note 1788c75d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        1712
+      ]
+    },
+    {
+      "parameters": {
+        "public": true,
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "bed53b95-5f02-4e25-974b-5121bc775175",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -128,
+        1024
+      ],
+      "webhookId": "7769473f-ac70-4259-bc3e-ec63903a98c5"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "source",
+              "name": "source",
+              "type": "string",
+              "value": "={{ $json.message?.chat?.id ? 'telegram' : 'chat' }}"
+            },
+            {
+              "id": "chatId",
+              "name": "chatId",
+              "type": "string",
+              "value": "={{ String($json.message?.chat?.id || $json.sessionId || 'n8n-chat') }}"
+            },
+            {
+              "id": "username",
+              "name": "username",
+              "type": "string",
+              "value": "={{ $json.message?.from?.username || $json.message?.from?.first_name || 'n8n_chat_user' }}"
+            },
+            {
+              "id": "userQuestion",
+              "name": "userQuestion",
+              "type": "string",
+              "value": "={{ $json.message?.text || $json.chatInput || '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fb15c77a-4b5f-44ce-8683-63ed3e5ddef6",
+      "name": "Normalize Chat Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        320,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize Chat Input').item.json.source }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "telegram",
+              "id": "d5a3b9b0-862d-42e4-8e07-772d173e14b8"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "72efdf02-7766-43da-840a-b01f0f3605a7",
+      "name": "Route Telegram Reply",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1376,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "output",
+              "name": "output",
+              "type": "string",
+              "value": "={{ $('Smart Factory AI Agent').item.json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a459fb25-d3f7-45c1-bcd2-94b941166e5d",
+      "name": "Return Chat Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1632,
+        1248
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Upload Production CSV": {
+      "main": [
+        [
+          {
+            "node": "Extract CSV Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract CSV Rows": {
+      "main": [
+        [
+          {
+            "node": "Insert Production Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Production Records": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Stored Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Stored Records": {
+      "main": [
+        [
+          {
+            "node": "Calculate Production Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload SOP PDFs": {
+      "main": [
+        [
+          {
+            "node": "Store SOP Vectors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SOP Insert Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store SOP Vectors",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SOP PDF Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store SOP Vectors",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SOP Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "SOP PDF Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Message Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Chat Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Smart Factory AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Save Chat Interaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Smart Factory AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Smart Factory AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Factory Database": {
+      "ai_tool": [
+        [
+          {
+            "node": "Smart Factory AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Company SOPs": {
+      "ai_tool": [
+        [
+          {
+            "node": "Smart Factory AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SOP Query Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Search Company SOPs",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Management Report": {
+      "main": [
+        [
+          {
+            "node": "Fetch Production Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Production Summary": {
+      "main": [
+        [
+          {
+            "node": "Fetch Machine Breakdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Machine Breakdown": {
+      "main": [
+        [
+          {
+            "node": "Fetch Chat Interactions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Chat Interactions": {
+      "main": [
+        [
+          {
+            "node": "Generate AI Management Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate AI Management Report": {
+      "main": [
+        [
+          {
+            "node": "Save Report as Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate AI Management Report",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Normalize Chat Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Chat Input": {
+      "main": [
+        [
+          {
+            "node": "Smart Factory AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Chat Interaction": {
+      "main": [
+        [
+          {
+            "node": "Route Telegram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Telegram Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Chat Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "tags": [
+    {
+      "name": "assessment"
+    },
+    {
+      "name": "smart-factory"
+    },
+    {
+      "name": "rag"
+    }
+  ]
+}

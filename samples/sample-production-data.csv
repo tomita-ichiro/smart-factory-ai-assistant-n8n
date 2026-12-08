@@ -1,0 +1,7 @@
+record_id,production_date,shift,machine_name,product_name,production_quantity,defect_quantity
+DEMO-001,01/11/2026,Morning,CNC-Mill-A1,Aluminum Housing,420,5
+DEMO-002,01/11/2026,Evening,CNC-Mill-A1,Aluminum Housing,395,7
+DEMO-003,01/11/2026,Morning,Press-Line-B2,Steel Bracket,610,4
+DEMO-004,02/11/2026,Morning,Injection-C3,Sensor Casing,850,12
+DEMO-005,02/11/2026,Evening,Assembly-D1,Control Module,310,2
+DEMO-006,03/11/2026,Morning,Injection-C3,Sensor Casing,880,9
