@@ -1,5 +1,7 @@
 # Smart Factory AI Assistant (n8n + PostgreSQL/PGVector + Telegram + Google Docs)
 
+![Smart Factory AI Assistant architecture preview](docs/preview.png)
+
 An end-to-end **n8n AI workflow automation** system built for a smart manufacturing scenario (**ABC Manufacturing Sdn. Bhd.**) during hands-on **Generative AI & Automation** training at the **Selangor Human Resource Development Centre (SHRDC)**.
 
 It combines structured SQL analytics, PDF SOP Retrieval-Augmented Generation (RAG) with `pgvector`, multi-channel conversational AI (n8n Chat + Telegram), interaction audit logging, and automated executive report generation to Google Docs.
